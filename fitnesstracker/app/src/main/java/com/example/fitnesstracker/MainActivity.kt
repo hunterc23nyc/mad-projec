@@ -141,9 +141,26 @@ class MainActivity : ComponentActivity() {
 fun MainLayout() {
     val fitnessManager: FitnessManager = viewModel(factory = FitnessManager.factory)
 
-
     val navigationController = rememberNavController()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        Spacer(modifier = Modifier.height(65.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "Food and Workout Tracker",
+                fontSize = 28.sp
+            )
+        }
+
+    }
     NavHost(navController = navigationController, startDestination = "home_screen") {
+
         composable(route = "home_screen") {
             HomeScreen(navigationController, fitnessManager)
         }
@@ -155,13 +172,16 @@ fun MainLayout() {
 
         }
         composable(
-            route = "edit_screen/{index}",
-            arguments = listOf(navArgument("index") {
-                type = NavType.IntType
-            })
+            route = "edit_screen/{type}/{index}",
+            arguments = listOf(
+                navArgument("type") { type = NavType.StringType },
+                navArgument("index") { type = NavType.IntType }
+            )
         ) { previousScreen ->
+            val typeStr = previousScreen.arguments?.getString("type") ?: "workout"
             val tapped = previousScreen.arguments?.getInt("index") ?: 0
-            EditScreen(navigationController, fitnessManager, tapped, true)
+            val isWorkout = typeStr == "workout"
+            EditScreen(navigationController, fitnessManager, tapped, isWorkout)
         }
     }
 }
@@ -169,30 +189,116 @@ fun MainLayout() {
 @Composable
 fun HomeScreen(navController: NavController, fitnessManager: FitnessManager) {
     val workoutList by fitnessManager.workout.collectAsState()
+    val foodList by fitnessManager.food.collectAsState()
+
+    val totalCalories = foodList.sumOf { it.calories }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
     ) {
-        Button(
-            onClick = {
-                navController.navigate("food_screen")
-            }
+        Spacer(modifier = Modifier.weight(1f))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Go to food tracker", fontSize = 24.sp)
-        }
-        Button(
-            onClick = {
-                navController.navigate("list_screen")
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(140.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFD0E4FF))
+                    .clickable {
+                        navController.navigate("food_screen")
+                    }
+                    .padding(16.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.foodicon),
+                    contentDescription = "Food Tracker",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-        ) {
-            Text(text = "Go to workout", fontSize = 24.sp)
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(140.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFD0E4FF))
+                    .clickable {
+                        navController.navigate("list_screen")
+                    }
+                    .padding(16.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.workouticon),
+                    contentDescription = "Workout Tracker",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
-        Text(text = "Recent workout", fontSize = 20.sp)
-        Spacer(modifier = Modifier.height(40.dp))
-        Text(text = "total workout done today")
-        Text(text = "Workout: ${workoutList.size}", fontSize = 24.sp)
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Summary Card at the bottom of the screen
+        Card(
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "Today's Summary",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Workouts Done",
+                            fontSize = 16.sp,
+
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${workoutList.size}",
+                            fontSize = 28.sp,
+
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Total Calories Eaten",
+                            fontSize = 16.sp,
+
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$totalCalories kcal",
+                            fontSize = 28.sp,
+
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -206,7 +312,7 @@ fun FoodScreen(navController: NavController, fitnessManager: FitnessManager) {
                 onClick = {
                     val newIndex = foodList.size
                     fitnessManager.addFood()
-                    navController.navigate("edit_screen/$newIndex")
+                    navController.navigate("edit_screen/food/$newIndex")
                 }
             ) {
 //                Icon(
@@ -244,7 +350,7 @@ fun FoodScreen(navController: NavController, fitnessManager: FitnessManager) {
                 ) {
                     items(foodList.size) { rowIdx ->
                         FoodRow(food = foodList[rowIdx]) {
-                            navController.navigate("edit_screen/$rowIdx")
+                            navController.navigate("edit_screen/food/$rowIdx")
                         }
                     }
                 }
@@ -263,7 +369,7 @@ fun WorkoutScreen(navController: NavController, fitnessManager: FitnessManager )
             FloatingActionButton(
                 onClick = {
                     fitnessManager.addWorkout()
-                    navController.navigate("edit_screen/${workoutList.size}")
+                    navController.navigate("edit_screen/workout/${workoutList.size}")
                 },
             ) {
 //                Icon(
@@ -300,7 +406,7 @@ fun WorkoutScreen(navController: NavController, fitnessManager: FitnessManager )
                 ) {
                     items(workoutList.size) { rowIdx ->
                         WorkoutRow(workout = workoutList[rowIdx]) {
-                            navController.navigate("edit_screen/$rowIdx")
+                            navController.navigate("edit_screen/workout/$rowIdx")
                         }
                     }
                 }
@@ -380,34 +486,55 @@ fun WorkoutRow(workout: Workout, rowClicked:() -> Unit) {
     }
 }
 
-
 @Composable
-fun EditScreen(navController: NavController, fitnessManager: FitnessManager, tappedIndex: Int, type : Boolean) {
+fun EditScreen(
+    navController: NavController,
+    fitnessManager: FitnessManager,
+    tappedIndex: Int,
+    type: Boolean // true = Workout, false = Food
+) {
     val workoutList by fitnessManager.workout.collectAsState()
-    val selectedWorkout = workoutList[tappedIndex]
+    val foodList by fitnessManager.food.collectAsState()
+
+    // Safely grab the item based on type; exit if index isn't ready yet
+    val selectedWorkout = if (type) workoutList.getOrNull(tappedIndex) ?: return else null
+    val selectedFood = if (!type) foodList.getOrNull(tappedIndex) ?: return else null
+
+    var name by rememberSaveable {
+        mutableStateOf(if (type) selectedWorkout!!.name else selectedFood!!.name)
+    }
+    var primaryNumberText by rememberSaveable {
+        mutableStateOf(
+            if (type) {
+                if (selectedWorkout!!.rep == 0) "" else selectedWorkout.rep.toString()
+            } else {
+                if (selectedFood!!.calories == 0) "" else selectedFood.calories.toString()
+            }
+        )
+    }
+    var secondaryNumberText by rememberSaveable {
+        mutableStateOf(
+            if (type && selectedWorkout!!.set != 0) selectedWorkout.set.toString() else ""
+        )
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .background(Color.Yellow)
             .fillMaxSize()
     ) {
-
-        var workoutName by rememberSaveable { mutableStateOf(selectedWorkout.name) }
-        var workoutRep by rememberSaveable { mutableStateOf(selectedWorkout.rep) }
-        var workoutSet by rememberSaveable { mutableStateOf(selectedWorkout.set) }
-        var workoutRepText by rememberSaveable() { mutableStateOf("") }
-        var workoutSetText by rememberSaveable() { mutableStateOf("") }
         Spacer(modifier = Modifier.height(64.dp))
         Text(
-            text = "Edit Workout Details",
+            text = if (type) "Edit Workout Details" else "Edit Food Details",
             fontSize = 36.sp
         )
         Spacer(modifier = Modifier.height(16.dp))
+
+        // Name Field (Used by both Workout and Food)
         TextField(
-            value = workoutName,
-            onValueChange = {
-                workoutName = it
-            },
+            value = name,
+            onValueChange = { name = it },
             textStyle = TextStyle(
                 color = Color.DarkGray,
                 fontSize = 20.sp,
@@ -419,61 +546,83 @@ fun EditScreen(navController: NavController, fitnessManager: FitnessManager, tap
             singleLine = true
         )
         Spacer(modifier = Modifier.height(16.dp))
+
+        // Rep (for Workout) OR Calories (for Food)
         TextField(
-            value = workoutRepText,
-            onValueChange = {
-                workoutRepText = it
-                workoutRep = it.toIntOrNull() ?: 0
-            },
+            value = primaryNumberText,
+            onValueChange = { primaryNumberText = it },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = TextStyle(
                 color = Color.DarkGray,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             ),
             label = {
-                Text("Rep", fontWeight = FontWeight.Bold)
+                Text(if (type) "Rep" else "Calories", fontWeight = FontWeight.Bold)
             },
             singleLine = true
         )
+
+        // Set Field (Only shown for Workout)
+        if (type) {
+            Spacer(modifier = Modifier.height(16.dp))
+            TextField(
+                value = secondaryNumberText,
+                onValueChange = { secondaryNumberText = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = TextStyle(
+                    color = Color.DarkGray,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                label = {
+                    Text("Set", fontWeight = FontWeight.Bold)
+                },
+                singleLine = true
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
-        TextField(
-            value = workoutSetText,
-            onValueChange = {
-                workoutSetText = it
-                workoutSet = it.toIntOrNull() ?: 0
-            },
-            textStyle = TextStyle(
-                color = Color.DarkGray,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            label = {
-                Text("Set", fontWeight = FontWeight.Bold)
-            },
-            singleLine = true
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+
+        // Save Button
         Button(
             onClick = {
-                fitnessManager.updateWorkoutAtIndex(
-                    index = tappedIndex,
-                    updatedName = workoutName,
-                    updatedRep = workoutRep,
-                    updatedSet = workoutSet
-                )
+                val primaryVal = primaryNumberText.toIntOrNull() ?: 0
+                if (type) {
+                    val secondaryVal = secondaryNumberText.toIntOrNull() ?: 0
+                    fitnessManager.updateWorkoutAtIndex(
+                        index = tappedIndex,
+                        updatedName = name,
+                        updatedRep = primaryVal,
+                        updatedSet = secondaryVal
+                    )
+                } else {
+                    fitnessManager.updateFoodAtIndex(
+                        index = tappedIndex,
+                        updatedName = name,
+                        updatedCalories = primaryVal
+                    )
+                }
                 navController.popBackStack()
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Black, // Button background color
-                contentColor = Color.White  // Text and icon color
+                containerColor = Color.Black,
+                contentColor = Color.White
             )
         ) {
             Text("Save", fontSize = 24.sp)
         }
+
         Spacer(modifier = Modifier.height(16.dp))
+
+        // Delete Button
         Button(
             onClick = {
-                fitnessManager.removeWorkoutAt(tappedIndex)
+                if (type) {
+                    fitnessManager.removeWorkoutAt(tappedIndex)
+                } else {
+                    fitnessManager.removeFoodAt(tappedIndex)
+                }
                 navController.popBackStack()
             }
         ) {
@@ -481,6 +630,8 @@ fun EditScreen(navController: NavController, fitnessManager: FitnessManager, tap
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        // Cancel Button
         Button(
             onClick = {
                 navController.popBackStack()
@@ -489,4 +640,4 @@ fun EditScreen(navController: NavController, fitnessManager: FitnessManager, tap
             Text("Cancel", fontSize = 24.sp)
         }
     }
-    }
+}
